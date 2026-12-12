@@ -8,10 +8,10 @@ Evently is an event ticket booking app built for the Incubyte assessment. Attend
 
 | Account | Email | Password |
 | --- | --- | --- |
-| Admin | `admin@example.com` | The private `ADMIN_PASSWORD` value configured in Vercel |
+| Assessment demo admin | `assessment.admin@example.com` | `EventlyAdminDemo123!` |
 | Demo attendee | `demo.attendee@example.com` | `EventlyDemo123!` |
 
-The attendee login is a public demo account with no admin permissions. The admin password is intentionally not published in this repository; get the configured value privately from the project owner. The admin email shown above is the value in the local `.env`; make sure Vercel's `ADMIN_EMAIL` matches it.
+These public demo accounts are seeded on a fresh Vercel database so reviewers can explore both attendee and organizer flows. The demo admin can change demo events; do not use these credentials for real events or real customer data. The separately configured project-owner admin still uses `ADMIN_EMAIL` and `ADMIN_PASSWORD` from Vercel, and its password is not published here.
 
 ## Stack
 
@@ -109,14 +109,7 @@ The frontend already calls relative paths such as `/api/events`. Vercel keeps th
 
 On a fresh Vercel database, the app creates four clearly coded `DEMO-*` events and a regular attendee account so both sides of the app can be reviewed. It does not create demo bookings or sales. For local development, set `SEED_DEMO_EVENTS=1` in `.env` to create the same demo data.
 
-### Demo login credentials
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | The value configured as `ADMIN_EMAIL` in Vercel | The private value configured as `ADMIN_PASSWORD` in Vercel |
-| Demo attendee | `demo.attendee@example.com` | `EventlyDemo123!` |
-
-The attendee account has no admin permissions and is for assessment review only. The admin password is intentionally kept out of this public repository; share it privately with reviewers if needed. If a demo database already contains an account with the attendee email, the seed leaves that account unchanged.
+The demo attendee account has no admin permissions. If a demo database already contains one of the seeded account emails, the seed leaves that account unchanged.
 
 Vercel Hobby is free for personal, non-commercial projects and has usage limits; see [Vercel Hobby plan details](https://vercel.com/docs/plans/hobby). Pushing a new commit to the connected GitHub branch triggers a redeploy.
 
