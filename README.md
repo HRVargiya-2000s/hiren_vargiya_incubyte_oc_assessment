@@ -96,7 +96,16 @@ The frontend already calls relative paths such as `/api/events`. Vercel keeps th
 3. In **Project Settings → Environment Variables**, set `JWT_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` for Production. Use a private random JWT secret and an admin password of at least eight characters.
 4. Deploy the project. Vercel builds the React frontend and Flask service and provides one `.vercel.app` URL. Register a regular account to book tickets or sign in with the configured admin account to manage events.
 
-On a fresh Vercel database, the app creates four clearly coded `DEMO-*` events so the organizer inventory and attendee discovery page have sample content. It does not create demo bookings or sales. For local development, set `SEED_DEMO_EVENTS=1` in `.env` if you want the same sample events.
+On a fresh Vercel database, the app creates four clearly coded `DEMO-*` events and a regular attendee account so both sides of the app can be reviewed. It does not create demo bookings or sales. For local development, set `SEED_DEMO_EVENTS=1` in `.env` to create the same demo data.
+
+### Demo login credentials
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | The value configured as `ADMIN_EMAIL` in Vercel | The private value configured as `ADMIN_PASSWORD` in Vercel |
+| Demo attendee | `demo.attendee@example.com` | `EventlyDemo123!` |
+
+The attendee account has no admin permissions and is for assessment review only. The admin password is intentionally kept out of this public repository; share it privately with reviewers if needed. If a demo database already contains an account with the attendee email, the seed leaves that account unchanged.
 
 Vercel Hobby is free for personal, non-commercial projects and has usage limits; see [Vercel Hobby plan details](https://vercel.com/docs/plans/hobby). Pushing a new commit to the connected GitHub branch triggers a redeploy.
 
@@ -135,7 +144,7 @@ The backend tests use temporary SQLite databases and do not modify the local app
 - Save events to the account-specific `My Hype` list
 - Review event dates, venues, availability, ticket quantity, and the live reservation total before booking
 - Choose multiple tickets, capped at remaining inventory
-- Start Vercel demos with four sample events and no fabricated bookings or sales
+- Start fresh Vercel demos with four sample events and a non-admin attendee login, without fabricated bookings or sales
 - Switch between light and dark themes; the preference is saved in the browser
 - View and cancel your own eligible bookings
 - Create, update, and delete events as an administrator
