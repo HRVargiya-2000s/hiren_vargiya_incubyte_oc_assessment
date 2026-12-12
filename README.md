@@ -80,16 +80,25 @@ Open `http://127.0.0.1:5000`. Flask serves the built React app and the API from 
 
 ## Deploy with Vercel
 
-The repository is configured to deploy the React frontend and Flask API together. Vercel builds the Vite app into `public/`, serves those static files from its CDN, and runs Flask as a Python Function. The same `.vercel.app` site URL serves the frontend and `/api` endpoints. Vercel supports Flask on its Python runtime and imports the WSGI app from the root `index.py` entry point. See [Vercel's Flask guide](https://vercel.com/docs/frameworks/backend/flask).
+The repository is configured as a Vercel multi-service project. It builds the Vite frontend and Flask API independently and routes them through one deployment domain. Vercel Services are currently in beta; see the [Vercel Services guide](https://vercel.com/docs/services).
+
+| Service | Repository root | Framework | Public path |
+| --- | --- | --- | --- |
+| `frontend` | `frontend/` | Vite | All paths except `/api/...` |
+| `app` | repository root | Flask (`index:app`) | `/api/...` |
+
+The frontend already calls relative paths such as `/api/events`. Vercel keeps that request path when it routes it to Flask, matching the existing API blueprints. The frontend is a static Vite build, so it cannot read a runtime service binding in the browser; there are no server-side calls between services and no bindings are declared. Vercel bindings are for service-to-service calls made by server-side runtime code, not browser requests or build commands. See [Vercel service routing](https://vercel.com/docs/services/routing) and [service bindings](https://vercel.com/docs/services/bindings).
 
 ### Deploy
 
 1. Import this GitHub repository from [Vercel New Project](https://vercel.com/new).
-2. Keep the project root at the repository root. Vercel uses the build command in `vercel.json` to install and build the frontend.
+2. Keep the project root at the repository root so Vercel can read the top-level `vercel.json` and build both services.
 3. In **Project Settings → Environment Variables**, set `JWT_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` for Production. Use a private random JWT secret and an admin password of at least eight characters.
-4. Deploy the project. Vercel builds the React assets and Flask Function, then provides one `.vercel.app` URL. Register a regular account to book tickets or sign in with the configured admin account to manage events.
+4. Deploy the project. Vercel builds the React frontend and Flask service and provides one `.vercel.app` URL. Register a regular account to book tickets or sign in with the configured admin account to manage events.
 
 Vercel Hobby is free for personal, non-commercial projects and has usage limits; see [Vercel Hobby plan details](https://vercel.com/docs/plans/hobby). Pushing a new commit to the connected GitHub branch triggers a redeploy.
+
+To run the multi-service project locally with Vercel's router, install the Vercel CLI and run `vercel dev --local` from the repository root.
 
 ### SQLite on Vercel
 
