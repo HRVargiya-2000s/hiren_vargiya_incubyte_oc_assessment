@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app.db import get_db
+from werkzeug.security import generate_password_hash
 
 
 def user_token(client):
@@ -9,6 +10,33 @@ def user_token(client):
         json={"name": "Ada Lovelace", "email": "ada@example.com", "password": "long-enough-pass"},
     )
     return response.json["access_token"]
+
+
+def admin_token(app, client):
+    with app.app_context():
+        get_db().execute(
+            "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')",
+            ("Admin", "admin@example.com", generate_password_hash("long-enough-pass")),
+        )
+        get_db().commit()
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "admin@example.com", "password": "long-enough-pass"},
+    )
+    return response.json["access_token"]
+
+
+def event_body(code="EVT-100"):
+    starts_at = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat().replace("+00:00", "Z")
+    return {
+        "event_code": code,
+        "name": "Autumn Sessions",
+        "venue": "Town Hall",
+        "category": "concert",
+        "starts_at": starts_at,
+        "ticket_price": 35,
+        "seats_available": 80,
+    }
 
 
 def insert_event(app, code, name, category, price, starts_at):
@@ -52,3 +80,29 @@ def test_event_search_filters_by_category_and_maximum_price(app, client):
 
     assert response.status_code == 200
     assert [event["event_code"] for event in response.json] == ["EVT-1"]
+
+
+def test_regular_user_cannot_create_an_event(client):
+    token = user_token(client)
+
+    response = client.post(
+        "/api/events",
+        json=event_body(),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+    assert response.json["error"] == "Admin access required"
+
+
+def test_admin_can_create_an_event_but_event_code_must_be_unique(app, client):
+    token = admin_token(app, client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    first = client.post("/api/events", json=event_body(), headers=headers)
+    duplicate = client.post("/api/events", json=event_body(), headers=headers)
+
+    assert first.status_code == 201
+    assert first.json["event_code"] == "EVT-100"
+    assert duplicate.status_code == 409
+    assert duplicate.json["error"] == "Event code is already in use"
