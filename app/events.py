@@ -1,6 +1,6 @@
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
 
@@ -202,9 +202,14 @@ def search_events():
         value = filters.get(key, "").strip()
         if value:
             try:
-                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-                if parsed.tzinfo is None:
-                    parsed = parsed.replace(tzinfo=timezone.utc)
+                if key == "to_date" and len(value) == 10:
+                    next_day = date.fromisoformat(value) + timedelta(days=1)
+                    parsed = datetime.combine(next_day, datetime.min.time(), timezone.utc)
+                    operator = "<"
+                else:
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=timezone.utc)
             except ValueError:
                 return jsonify(error=f"{key} must be an ISO date or date-time"), 400
             clauses.append(f"starts_at {operator} ?")
