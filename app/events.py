@@ -113,6 +113,29 @@ def delete_event(event_id):
     return "", 204
 
 
+@events_bp.post("/<event_id>/add-seats")
+@token_required
+@admin_required
+def add_seats(event_id):
+    data = request.get_json(silent=True)
+    seats = data.get("seats") if isinstance(data, dict) else None
+    if isinstance(seats, bool) or not isinstance(seats, int) or seats < 1:
+        return jsonify(error="seats must be a positive whole number"), 400
+    cursor = get_db().execute(
+        "UPDATE events SET seats_available = seats_available + ? WHERE id = ?",
+        (seats, event_id),
+    )
+    if cursor.rowcount == 0:
+        get_db().rollback()
+        return jsonify(error="Event not found"), 404
+    get_db().commit()
+    event = get_db().execute(
+        "SELECT id, event_code, name, venue, category, starts_at, ticket_price, seats_available FROM events WHERE id = ?",
+        (event_id,),
+    ).fetchone()
+    return jsonify(dict(event))
+
+
 @events_bp.get("")
 @token_required
 def list_events():
