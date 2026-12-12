@@ -122,6 +122,22 @@ def test_admin_can_update_an_event(app, client):
     assert response.json["name"] == "Autumn Sessions: Late Show"
 
 
+def test_admin_cannot_update_an_event_to_a_duplicate_code(app, client):
+    token = admin_token(app, client)
+    headers = {"Authorization": f"Bearer {token}"}
+    first = client.post("/api/events", json=event_body("EVT-201"), headers=headers)
+    client.post("/api/events", json=event_body("EVT-202"), headers=headers)
+
+    response = client.put(
+        f"/api/events/{first.json['id']}",
+        json=event_body("EVT-202"),
+        headers=headers,
+    )
+
+    assert response.status_code == 409
+    assert response.json["error"] == "Event code is already in use"
+
+
 def test_admin_can_delete_an_event(app, client):
     token = admin_token(app, client)
     headers = {"Authorization": f"Bearer {token}"}
@@ -130,4 +146,5 @@ def test_admin_can_delete_an_event(app, client):
     response = client.delete(f"/api/events/{created.json['id']}", headers=headers)
 
     assert response.status_code == 204
-    assert client.get(f"/api/events/{created.json['id']}", headers=headers).status_code == 404
+    with app.app_context():
+        assert get_db().execute("SELECT id FROM events WHERE id = ?", (created.json["id"],)).fetchone() is None
