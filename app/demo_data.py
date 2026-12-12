@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+from werkzeug.security import generate_password_hash
+
 from .db import get_db
 
 
@@ -9,6 +11,8 @@ DEMO_EVENTS = (
     ("DEMO-SPORTS", "Sunday Run Club", "Sabarmati Riverfront, Ahmedabad", "sports", 199, 60, 32),
     ("DEMO-THEATRE", "The Last Monsoon", "Natarani Amphitheatre, Ahmedabad", "theatre", 650, 90, 40),
 )
+DEMO_ATTENDEE_EMAIL = "demo.attendee@example.com"
+DEMO_ATTENDEE_PASSWORD = "EventlyDemo123!"
 
 
 def seed_demo_events(app):
@@ -36,4 +40,16 @@ def seed_demo_events(app):
         db.execute(
             "INSERT INTO app_metadata (key, value) VALUES ('demo_events_seeded', '1')"
         )
+        attendee_seeded = db.execute(
+            "SELECT value FROM app_metadata WHERE key = 'demo_attendee_seeded'"
+        ).fetchone()
+        if not attendee_seeded:
+            db.execute(
+                """INSERT INTO users (name, email, password_hash, role)
+                   VALUES (?, ?, ?, 'user') ON CONFLICT(email) DO NOTHING""",
+                ("Demo Attendee", DEMO_ATTENDEE_EMAIL, generate_password_hash(DEMO_ATTENDEE_PASSWORD)),
+            )
+            db.execute(
+                "INSERT INTO app_metadata (key, value) VALUES ('demo_attendee_seeded', '1')"
+            )
         db.commit()
