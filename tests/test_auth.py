@@ -1,3 +1,6 @@
+from app import create_app
+
+
 def register(client, email="ada@example.com"):
     return client.post(
         "/api/auth/register",
@@ -46,3 +49,22 @@ def test_login_rejects_an_incorrect_password(client):
 
     assert response.status_code == 401
     assert response.json["error"] == "Invalid email or password"
+
+
+def test_admin_can_be_bootstrapped_from_app_configuration(tmp_path):
+    application = create_app({
+        "TESTING": True,
+        "DATABASE": str(tmp_path / "admin.sqlite3"),
+        "JWT_SECRET": "test-secret",
+        "ADMIN_NAME": "Event Admin",
+        "ADMIN_EMAIL": "admin@example.com",
+        "ADMIN_PASSWORD": "admin-pass-123",
+    })
+
+    response = application.test_client().post(
+        "/api/auth/login",
+        json={"email": "admin@example.com", "password": "admin-pass-123"},
+    )
+
+    assert response.status_code == 200
+    assert response.json["user"]["role"] == "admin"
