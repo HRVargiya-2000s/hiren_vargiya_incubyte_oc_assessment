@@ -78,88 +78,24 @@ py -m app.server
 
 Open `http://127.0.0.1:5000`. Flask serves the built React app and the API from the same origin. The SQLite database remains at `instance/evently.sqlite3`.
 
-## Free deployment with PythonAnywhere
+## Deploy with Vercel
 
-PythonAnywhere's free account can run this Flask app and keep its SQLite file in the persistent home directory. It provides one web app and up to 512 MiB of storage; free web apps expire after one month and need to be renewed from the account. Check the [current free account limits](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/) before deploying.
+The repository is configured to deploy the React frontend and Flask API together. Vercel builds the Vite app into `public/`, serves those static files from its CDN, and runs Flask as a Python Function. The same `.vercel.app` site URL serves the frontend and `/api` endpoints. Vercel supports Flask on its Python runtime and imports the WSGI app from the root `index.py` entry point. See [Vercel's Flask guide](https://vercel.com/docs/frameworks/backend/flask).
 
-This is a one-time manual setup rather than a one-click deploy. After setup, the frontend and API use the same public URL from your PythonAnywhere account. The site uses a `pythonanywhere.com` subdomain; custom domains require a paid account.
+### Deploy
 
-### 1. Create the free web app
+1. Import this GitHub repository from [Vercel New Project](https://vercel.com/new).
+2. Keep the project root at the repository root. Vercel uses the build command in `vercel.json` to install and build the frontend.
+3. In **Project Settings → Environment Variables**, set `JWT_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` for Production. Use a private random JWT secret and an admin password of at least eight characters.
+4. Deploy the project. Vercel builds the React assets and Flask Function, then provides one `.vercel.app` URL. Register a regular account to book tickets or sign in with the configured admin account to manage events.
 
-Create a [free PythonAnywhere account](https://www.pythonanywhere.com/registration/register/beginner/). In **Web**, choose **Add a new web app**, select **Manual configuration**, and choose a supported Python version (3.10 or later).
+Vercel Hobby is free for personal, non-commercial projects and has usage limits; see [Vercel Hobby plan details](https://vercel.com/docs/plans/hobby). Pushing a new commit to the connected GitHub branch triggers a redeploy.
 
-### 2. Download and install Evently
+### SQLite on Vercel
 
-In a PythonAnywhere Bash console, clone this repository and install the backend packages. Replace the repository URL if you deploy a fork.
+Vercel Functions have a read-only filesystem except for temporary `/tmp` storage. This deployment points SQLite at `/tmp/evently.sqlite3` so the app can start, but the database is not durable: it can be reset when a function instance is replaced, and separate function instances can have separate database files. This setup is suitable for a visual assessment demo, not dependable ticket inventory or booking records. See [Vercel Function filesystem limits](https://vercel.com/docs/functions/runtimes#file-system-support).
 
-```bash
-cd ~
-git clone https://github.com/HRVargiya-2000s/hiren_vargiya_incubyte_oc_assessment.git evently
-cd ~/evently
-python3.13 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Use the same Python version you selected when creating the web app if it is not `python3.13`. For a private repository, configure GitHub access on PythonAnywhere before cloning; do not put an access token in a saved command or commit it to Git.
-
-### 3. Build the React frontend
-
-Install Node.js in the Bash console with NVM, then build the frontend:
-
-```bash
-git clone --depth 1 https://github.com/nvm-sh/nvm.git ~/.nvm
-source ~/.nvm/nvm.sh
-nvm install 22
-cd ~/evently/frontend
-npm ci
-npm run build
-```
-
-The compiled files are created in `frontend/dist`. The Flask app serves that build and the `/api` endpoints from the same site. PythonAnywhere documents this React and Flask setup in its [React deployment guide](https://help.pythonanywhere.com/pages/React/).
-
-### 4. Configure the WSGI app and credentials
-
-Open the WSGI configuration file linked from the PythonAnywhere **Web** tab. Replace `YOUR_USERNAME` with your PythonAnywhere username and set private credentials in this file:
-
-```python
-import os
-import sys
-
-project = "/home/YOUR_USERNAME/evently"
-os.chdir(project)
-if project not in sys.path:
-    sys.path.insert(0, project)
-
-os.environ["JWT_SECRET"] = "replace-with-a-long-random-secret"
-os.environ["ADMIN_NAME"] = "Event Admin"
-os.environ["ADMIN_EMAIL"] = "admin@example.com"
-os.environ["ADMIN_PASSWORD"] = "choose-a-private-password"
-
-from app import create_app
-application = create_app()
-```
-
-Keep these values in the private PythonAnywhere WSGI file, not in the Git repository. Use a password of at least eight characters. The SQLite database is created at `~/evently/instance/evently.sqlite3` and persists in your account's home directory.
-
-In the **Web** tab, set the virtualenv to `/home/YOUR_USERNAME/evently/.venv`, then click **Reload**. The React build, API, and SQLite database are now available through the single site URL shown in the Web tab. Register a regular account to book tickets, or sign in with the configured admin account to manage events.
-
-### 5. Update the site later
-
-In a Bash console, pull the latest code and rebuild the React app:
-
-```bash
-cd ~/evently
-git pull
-source .venv/bin/activate
-pip install -r requirements.txt
-source ~/.nvm/nvm.sh
-cd frontend
-npm ci
-npm run build
-```
-
-Then click **Reload** in the **Web** tab. Sign in to PythonAnywhere before the free app's monthly expiry to renew it. Free accounts have limited storage and one web worker, so this deployment is intended for an assessment demo and light use.
+For durable bookings on Vercel, the app needs a hosted database. A SQLite-compatible hosted service such as Turso would require adapting the current direct Python `sqlite3` connection code; it would no longer be a local SQLite database file.
 
 ## Tests
 
