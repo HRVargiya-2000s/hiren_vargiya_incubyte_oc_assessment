@@ -2,6 +2,17 @@
 
 Evently is an event ticket booking app built for the Incubyte assessment. Attendees can discover events, reserve tickets, and manage their bookings. Organizers can manage event inventory and review ticket sales.
 
+## Live demo and login
+
+**Deployed app:** [eventyforevents.vercel.app](https://eventyforevents.vercel.app/)
+
+| Account | Email | Password |
+| --- | --- | --- |
+| Admin | The private `ADMIN_EMAIL` value configured in Vercel | The private `ADMIN_PASSWORD` value configured in Vercel |
+| Demo attendee | `demo.attendee@example.com` | `EventlyDemo123!` |
+
+The attendee login is a public demo account with no admin permissions. The admin password is intentionally not published in this repository; get the configured value privately from the project owner.
+
 ## Stack
 
 - **Frontend:** React, HTML5, CSS3, Tailwind CSS, and Vite
