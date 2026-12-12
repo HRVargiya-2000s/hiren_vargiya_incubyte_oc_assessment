@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { filterBookings, sortEvents } from '../src/selectors.js';
+import { filterBookings, normalizeQuantity, readTheme, sortEvents, ticketTotal } from '../src/selectors.js';
 
 
 const events = [
@@ -32,4 +32,23 @@ test('booking filters separate upcoming, past, and cancelled bookings', () => {
   assert.deepEqual(filterBookings(bookings, 'upcoming', now).map((booking) => booking.id), [1]);
   assert.deepEqual(filterBookings(bookings, 'past', now).map((booking) => booking.id), [2]);
   assert.deepEqual(filterBookings(bookings, 'cancelled', now).map((booking) => booking.id), [3]);
+});
+
+test('ticket quantity stays within the available seat count', () => {
+  assert.equal(normalizeQuantity(3, 8), 3);
+  assert.equal(normalizeQuantity(0, 8), 1);
+  assert.equal(normalizeQuantity(12, 8), 8);
+  assert.equal(normalizeQuantity(2, 0), 0);
+});
+
+test('ticket total uses the selected quantity and price', () => {
+  assert.equal(ticketTotal(125.5, 3), 376.5);
+  assert.equal(ticketTotal(125.5, 0), 0);
+});
+
+test('saved theme accepts only light or dark and defaults to light', () => {
+  assert.equal(readTheme('dark'), 'dark');
+  assert.equal(readTheme('light'), 'light');
+  assert.equal(readTheme('system'), 'light');
+  assert.equal(readTheme(null), 'light');
 });
