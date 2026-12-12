@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { filterBookings, normalizeQuantity, readTheme, sortEvents, ticketTotal } from './selectors.js';
+import { filterBookings, filterHypedEvents, normalizeQuantity, readTheme, sortEvents, ticketTotal, toggleHype } from './selectors.js';
 
 const savedUser = () => {
   try { return JSON.parse(localStorage.getItem('evently_user') || 'null'); }
   catch { return null; }
+};
+
+const savedHype = (email = '') => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`evently_hype_${email}`) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  }
+  catch { return []; }
 };
 
 async function api(path, { token, ...options } = {}) {
@@ -45,11 +53,18 @@ function App() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [theme, setTheme] = useState(() => readTheme(localStorage.getItem('evently_theme')));
+  const [eventView, setEventView] = useState('upcoming');
+  const [hypedIds, setHypedIds] = useState(() => savedHype(savedUser()?.email));
+  const [selectedEvent, setSelectedEvent] = useState(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('evently_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (user?.email) localStorage.setItem(`evently_hype_${user.email}`, JSON.stringify(hypedIds));
+  }, [hypedIds, user?.email]);
 
   const loadEvents = async (filters = null) => {
     if (!token) return;
@@ -94,6 +109,7 @@ function App() {
     localStorage.setItem('evently_user', JSON.stringify(session.user));
     setToken(session.access_token);
     setUser(session.user);
+    setHypedIds(savedHype(session.user.email));
   };
 
   const signOut = () => {
@@ -113,6 +129,7 @@ function App() {
     try {
       await api(`/api/events/${eventItem.id}/book`, { token, method: 'POST', body: JSON.stringify({ tickets }) });
       setMessage('Your tickets are confirmed. See you there.');
+      setSelectedEvent(null);
       await Promise.all([loadEvents(), loadBookings(), loadSummary()]);
     } catch (problem) { setError(problem.message); }
   };
@@ -169,6 +186,7 @@ function App() {
 
   const heading = useMemo(() => page === 'bookings' ? 'Your plans, in one place.' : 'Make a night of it.', [page]);
   const sortedEvents = useMemo(() => sortEvents(events, sortBy), [events, sortBy]);
+  const visibleEvents = useMemo(() => eventView === 'hyped' ? filterHypedEvents(sortedEvents, hypedIds) : sortedEvents, [sortedEvents, eventView, hypedIds]);
   const visibleBookings = useMemo(() => filterBookings(bookings, bookingFilter), [bookings, bookingFilter]);
 
   return (
@@ -230,11 +248,15 @@ function App() {
             {adminOpen && user.role === 'admin' && <AdminForm editing={editing} onClose={() => { setAdminOpen(false); setEditing(null); }} onSave={saveEvent} />}
 
             <section className="wrap event-section">
-              <div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Coming up soon</h2></div><div className="section-tools"><label className="sort-control"><span className="field-label">SORT BY</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date">Date</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name</option></select></label><span className="event-count">{events.length} {events.length === 1 ? 'event' : 'events'}</span></div></div>
+              <div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>{eventView === 'hyped' ? 'Your saved events' : 'Coming up soon'}</h2></div><div className="section-tools"><label className="sort-control"><span className="field-label">SORT BY</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date">Date</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name</option></select></label><span className="event-count">{visibleEvents.length} {visibleEvents.length === 1 ? 'event' : 'events'}</span></div></div>
+              <div className="event-view-tabs" role="tablist" aria-label="Event list">
+                <button role="tab" aria-selected={eventView === 'upcoming'} className={eventView === 'upcoming' ? 'event-view-tab active' : 'event-view-tab'} onClick={() => setEventView('upcoming')}>All upcoming <span>{events.length}</span></button>
+                <button role="tab" aria-selected={eventView === 'hyped'} className={eventView === 'hyped' ? 'event-view-tab active' : 'event-view-tab'} onClick={() => setEventView('hyped')}>My Hype <span>{hypedIds.length}</span></button>
+              </div>
               {error && <ErrorNotice message={error} onClose={() => setError('')} />}
-              {loading ? <div className="empty-state">Finding the good stuff…</div> : sortedEvents.length ? <div className="event-grid">
-                {sortedEvents.map((item, index) => <EventCard key={item.id} item={item} index={index} quantity={normalizeQuantity(quantities[item.id] || 1, item.seats_available)} onQuantity={(value) => setQuantities({ ...quantities, [item.id]: normalizeQuantity(value, item.seats_available) })} onBook={() => book(item)} isAdmin={user.role === 'admin'} onEdit={() => startEditing(item)} onDelete={() => removeEvent(item)} onAddSeats={(seats) => addSeats(item, seats)} />)}
-              </div> : <div className="empty-state"><span className="empty-spark">✳</span><h3>Nothing on the calendar just yet.</h3><p>Try a different search or check back in a little while.</p></div>}
+              {loading ? <div className="empty-state">Finding the good stuff…</div> : visibleEvents.length ? <div className="event-grid">
+                {visibleEvents.map((item, index) => <EventCard key={item.id} item={item} index={index} isHyped={hypedIds.some((id) => String(id) === String(item.id))} onToggleHype={() => setHypedIds((current) => toggleHype(current, item.id))} onDetails={() => setSelectedEvent(item)} isAdmin={user.role === 'admin'} onEdit={() => startEditing(item)} onDelete={() => removeEvent(item)} onAddSeats={(seats) => addSeats(item, seats)} />)}
+              </div> : <div className="empty-state"><span className="empty-spark">✳</span><h3>{eventView === 'hyped' ? 'No saved events yet.' : 'Nothing on the calendar just yet.'}</h3><p>{eventView === 'hyped' ? 'Save events you like and they’ll be waiting here.' : 'Try a different search or check back in a little while.'}</p></div>}
             </section>
           </> : <section className="wrap event-section booking-section">
             <div className="section-heading"><div><span className="eyebrow">YOUR TICKET STUBS</span><h2>My tickets</h2></div><span className="event-count">{visibleBookings.length} shown · {bookings.length} total</span></div>
@@ -245,6 +267,7 @@ function App() {
         </>}
       </main>
 
+      {selectedEvent && <EventDetails item={selectedEvent} quantity={normalizeQuantity(quantities[selectedEvent.id] || 1, selectedEvent.seats_available)} onQuantity={(value) => setQuantities({ ...quantities, [selectedEvent.id]: normalizeQuantity(value, selectedEvent.seats_available) })} onBook={() => book(selectedEvent)} onClose={() => setSelectedEvent(null)} />}
       <footer className="footer wrap"><a className="wordmark footer-brand" href="#top"><span className="mark">e</span> evently</a><span>Find a reason to go out.</span><span>Made for good nights.</span></footer>
       {notice && <div className="toast" role="status">{notice}<span>✓</span></div>}
     </div>
@@ -313,13 +336,12 @@ function AuthPanel({ onSignedIn }) {
   </section>;
 }
 
-function EventCard({ item, index, quantity, onQuantity, onBook, isAdmin, onEdit, onDelete, onAddSeats }) {
+function EventCard({ item, index, isHyped, onToggleHype, onDetails, isAdmin, onEdit, onDelete, onAddSeats }) {
   const [seatCount, setSeatCount] = useState(20);
-  const start = new Date(item.starts_at);
-  const started = start <= new Date();
+  const started = new Date(item.starts_at) <= new Date();
   const palettes = ['peach', 'blue', 'green', 'lilac'];
   const label = item.category || 'live';
-  return <article className="event-card">
+  return <article className={`event-card ${palettes[index % palettes.length]}`}>
     <div className={`event-poster ${palettes[index % palettes.length]}`}>
       <span className="poster-category">{label}</span>
       <span className="poster-word">{item.name.split(' ')[0]}</span>
@@ -327,17 +349,40 @@ function EventCard({ item, index, quantity, onQuantity, onBook, isAdmin, onEdit,
       <span className="poster-orbit" />
     </div>
     <div className="event-card-content">
-      <div className="event-date"><span className="date-mark">↗</span>{formatDate(item.starts_at)}</div>
+      <div className="event-card-heading"><span className="event-date">{formatDate(item.starts_at)}</span><button className={isHyped ? 'hype-button active' : 'hype-button'} type="button" aria-pressed={isHyped} aria-label={`${isHyped ? 'Remove' : 'Save'} ${item.name} ${isHyped ? 'from' : 'to'} My Hype`} onClick={onToggleHype}>{isHyped ? 'Saved' : 'Save event'}</button></div>
       <h3>{item.name}</h3>
-      <p className="event-venue">{item.venue}<span>·</span>{item.seats_available ? `${item.seats_available} seats left` : 'Sold out'}</p>
-      <div className="event-card-bottom"><div className="event-price"><strong>{money(item.ticket_price)}</strong><span> / ticket</span><small className="ticket-total">{quantity} {quantity === 1 ? 'ticket' : 'tickets'} · {money(ticketTotal(item.ticket_price, quantity))}</small></div>
-        <div className="book-control"><input aria-label={`Number of tickets for ${item.name}`} type="number" min="1" max={item.seats_available} value={quantity} disabled={!item.seats_available || started} onChange={(e) => onQuantity(Math.max(1, Number(e.target.value)))} /><button className="book-button" onClick={onBook} disabled={!item.seats_available || started}>{item.seats_available ? 'Book' : 'Sold out'} <span>↗</span></button></div>
+      <p className="event-venue">{item.venue}</p>
+      <p className="event-availability">{item.seats_available ? `${item.seats_available} seats available` : 'Sold out'}{started ? ' (event started)' : ''}</p>
+      <div className="event-card-bottom"><div className="event-price"><span>Book from</span><strong>{money(item.ticket_price)}</strong><small>per ticket</small></div>
+        <div className="event-actions"><button className="details-button" onClick={onDetails}>Event details</button><button className="book-button" onClick={onDetails} disabled={!item.seats_available || started}>{item.seats_available && !started ? 'Reserve pass' : 'Unavailable'} <span aria-hidden="true">&rarr;</span></button></div>
       </div>
       {isAdmin && <div className="admin-card-actions"><button onClick={onEdit}>Edit</button><form className="add-seats-form" onSubmit={(event) => { event.preventDefault(); onAddSeats(seatCount); }}><input aria-label={`Seats to add for ${item.name}`} type="number" min="1" value={seatCount} onChange={(event) => setSeatCount(Number(event.target.value))} /><button type="submit">Add seats</button></form><button onClick={onDelete}>Delete</button></div>}
     </div>
   </article>;
 }
 
+function EventDetails({ item, quantity, onQuantity, onBook, onClose }) {
+  const started = new Date(item.starts_at) <= new Date();
+  const adjustQuantity = (change) => onQuantity(normalizeQuantity(quantity + change, item.seats_available));
+  useEffect(() => {
+    const closeOnEscape = (event) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+  return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="event-dialog" role="dialog" aria-modal="true" aria-labelledby="event-dialog-title">
+      <button className="dialog-close" type="button" onClick={onClose} aria-label="Close event details">&times;</button>
+      <div className="dialog-poster"><span className="poster-category">{item.category || 'Live event'}</span><span className="poster-word">{item.name.split(' ')[0]}</span><span className="poster-orbit" /></div>
+      <div className="dialog-content">
+        <span className="eyebrow">{item.event_code} &middot; {item.category || 'EVENT'}</span>
+        <h2 id="event-dialog-title">{item.name}</h2>
+        <div className="dialog-facts"><p><span>Date and time</span><strong>{formatDate(item.starts_at)}</strong></p><p><span>Venue</span><strong>{item.venue}</strong></p><p><span>Availability</span><strong>{item.seats_available ? `${item.seats_available} seats left` : 'Sold out'}</strong></p></div>
+        <div className="reservation-box"><div><span className="field-label">TICKETS</span><div className="quantity-stepper"><button type="button" aria-label="Remove one ticket" disabled={quantity <= 1} onClick={() => adjustQuantity(-1)}>&minus;</button><output aria-live="polite">{quantity}</output><button type="button" aria-label="Add one ticket" disabled={quantity >= item.seats_available} onClick={() => adjustQuantity(1)}>+</button></div></div><div className="reservation-total"><span>{money(item.ticket_price)} each</span><strong>{money(ticketTotal(item.ticket_price, quantity))}</strong></div></div>
+        <button className="button button-dark dialog-book" type="button" disabled={!item.seats_available || started} onClick={onBook}>{started ? 'Event has started' : item.seats_available ? `Reserve ${quantity} ${quantity === 1 ? 'ticket' : 'tickets'}` : 'Sold out'}<span>{!started && item.seats_available ? <>&rarr;</> : ''}</span></button>
+      </div>
+    </section>
+  </div>;
+}
 function BookingRow({ booking, onCancel }) {
   const canCancel = booking.status === 'confirmed' && new Date(booking.starts_at) > new Date();
   return <article className="booking-row">

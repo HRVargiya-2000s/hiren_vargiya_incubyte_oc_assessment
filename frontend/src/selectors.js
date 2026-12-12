@@ -33,3 +33,15 @@ export function ticketTotal(price, quantity) {
 export function readTheme(value) {
   return value === 'dark' ? 'dark' : 'light';
 }
+
+export function toggleHype(savedIds, eventId) {
+  const key = String(eventId);
+  return savedIds.some((id) => String(id) === key)
+    ? savedIds.filter((id) => String(id) !== key)
+    : [...savedIds, eventId];
+}
+
+export function filterHypedEvents(events, savedIds) {
+  const ids = new Set(savedIds.map(String));
+  return events.filter((event) => ids.has(String(event.id)));
+}
