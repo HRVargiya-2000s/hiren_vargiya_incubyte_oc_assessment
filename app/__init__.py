@@ -26,7 +26,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
 
-    Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+    Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
     init_database(app)
     _bootstrap_admin(app)
 
