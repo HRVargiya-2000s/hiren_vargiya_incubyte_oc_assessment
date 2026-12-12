@@ -1,3 +1,9 @@
+import base64
+import hashlib
+import hmac
+import json
+import time
+
 from app import create_app
 
 
@@ -68,3 +74,22 @@ def test_admin_can_be_bootstrapped_from_app_configuration(tmp_path):
 
     assert response.status_code == 200
     assert response.json["user"]["role"] == "admin"
+
+
+def test_jwt_header_must_use_hs256(client):
+    user = register(client).json["user"]
+    header = base64.urlsafe_b64encode(b'{"alg":"none","typ":"JWT"}').rstrip(b"=").decode()
+    payload = base64.urlsafe_b64encode(
+        json.dumps({"alg": "HS256", "sub": user["id"], "exp": int(time.time()) + 60}).encode()
+    ).rstrip(b"=").decode()
+    signing_input = f"{header}.{payload}"
+    signature = base64.urlsafe_b64encode(
+        hmac.new(b"test-secret", signing_input.encode(), hashlib.sha256).digest()
+    ).rstrip(b"=").decode()
+
+    response = client.get(
+        "/api/events",
+        headers={"Authorization": f"Bearer {signing_input}.{signature}"},
+    )
+
+    assert response.status_code == 401
