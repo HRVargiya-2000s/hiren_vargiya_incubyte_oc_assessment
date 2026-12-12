@@ -37,7 +37,7 @@ In a second terminal, install and run the frontend:
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -53,6 +53,14 @@ py -m pytest -q
 
 The tests use temporary SQLite databases; they do not modify the local app database.
 The latest backend test result is recorded in [`test-report.md`](test-report.md).
+
+The frontend helper tests use Node's built-in test runner:
+
+```powershell
+cd frontend
+npm test
+npm run build
+```
 
 ## API outline
 
@@ -71,17 +79,26 @@ All event and booking routes require a bearer token. Event creation, updates, de
 | `POST` | `/api/events/:id/book` | Book one or more tickets |
 | `GET` | `/api/bookings/me` | List the signed-in user's bookings |
 | `POST` | `/api/bookings/:id/cancel` | Cancel an owned booking before its event starts |
+| `GET` | `/api/admin/summary` | View organizer sales totals and per-event sales (admin) |
 
 ## TDD and Git history
 
-The backend is built in small kata steps. Each behavior starts with a `test:` commit that demonstrates the missing behavior; a focused `feat:` or `fix:` commit then makes the tests pass. Commit messages include an AI co-author trailer as required by the assessment. The commit history is intended to show the red and green steps, rather than one final bulk change.
+The backend is built in small kata steps. Behavior tests are committed before focused implementation changes, and regression fixes have their own `test:` and `fix:` commits. Commit messages include an AI co-author trailer as required by the assessment. The history shows the red and green steps rather than one final bulk change.
 
 ## Screenshots
 
-Application screenshots belong in `docs/screenshots/`. They are not included yet because this workspace could not install frontend packages from the npm registry. After `npm install` succeeds, run the app and add screenshots here. The assessment PDF and the separate reference commit-history image are kept outside this repository.
+### Organizer dashboard
+
+![Organizer sales overview](docs/screenshots/organizer-overview.png)
+
+### My tickets
+
+![Booking list with status filters](docs/screenshots/my-tickets.png)
+
+The assessment PDF and the separate reference commit-history image are kept outside this repository.
 
 ## My AI Usage
 
-I used ChatGPT while working through this assessment. It helped read the requirements, plan the test-first slices, draft much of the initial backend and frontend code, write tests, diagnose failures, and refine the interface. I selected the Python, React, JWT, and SQLite stack and reviewed the code and test behavior. I should be able to explain the data model, transaction boundaries, token validation, and each business rule during the interview.
+I used ChatGPT while working through this assessment. It helped read the requirements, plan test-first slices, draft much of the initial backend and frontend code, write tests, diagnose failures, and refine the interface. I selected the Python, React, JWT, and SQLite stack and reviewed the code and test behavior. AI assistance sped up repetitive setup and helped explore test cases; it also meant I needed to verify generated changes carefully, especially the transaction and authorization paths. I should be able to explain the data model, transaction boundaries, token validation, and each business rule during the interview.
 
 The conversation transcript available from this ChatGPT session is copied into [`prompts/chatgpt-session.md`](prompts/chatgpt-session.md). This ChatGPT interface does not provide a raw tool transcript export; the file records the visible conversation text used for the assessment.

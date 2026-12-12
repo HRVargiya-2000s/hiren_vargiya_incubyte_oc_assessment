@@ -126,9 +126,156 @@ The backend now supports an admin account configured through environment variabl
 
 The backend suite is now at 27 passing tests, including JWT algorithm checks, booking inventory, cancellations, and date-range search. The remaining verification gap is the frontend: both npm and pnpm are blocked from resolving registry packages here, so I can’t install dependencies or run a Vite build in this workspace.
 
+**User**
+
+but what about my pattern type push commit workflow now how can we do or made the one by one commit ? are you maid yaar so first of all that you have to say that now this 31 local commit how we can push?
+
 **Assistant**
 
-The React screens and responsive styling are in place, including admin controls and the full set of search filters. The npm install is taking longer than expected in this restricted network, so I’m checking whether it completes before I can verify a frontend build.
+You’re right—I should have explained the 31 commits and how to push them as soon as I reported the network problem.
+
+They’re in the local repo at `D:\Incubyte-OC\event-booking`, on `main`, with `origin` set to your assessment repo. To publish them one commit per push, run this PowerShell from that repo in an environment that can reach GitHub:
+
+```powershell
+git fetch origin
+
+if ($LASTEXITCODE -ne 0) { throw "Could not fetch GitHub; stopping." }
+
+git show-ref --verify --quiet refs/remotes/origin/main
+if ($LASTEXITCODE -eq 0) {
+    $commits = git rev-list --reverse origin/main..main
+} else {
+    $commits = git rev-list --reverse main
+}
+
+foreach ($commit in $commits) {
+    git push origin "${commit}:refs/heads/main"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Push stopped at $commit. Resolve the remote issue before continuing."
+    }
+}
+```
+
+This sends the commits oldest first, with one push per commit. The earlier command I gave had a PowerShell check that could choose the wrong branch of the script; the version above fixes it. If `git fetch origin` works in this workspace later, I can run the pushes here.
+
+**User**
+
+PS D:\Incubyte-OC> cd D:\Incubyte-OC\event-booking
+>>
+>> git fetch origin
+>> if ($LASTEXITCODE -ne 0) { throw "Could not fetch GitHub; stopping." }
+>>
+>> git show-ref --verify --quiet refs/remotes/origin/main
+>> if ($LASTEXITCODE -eq 0) {
+>>     $commits = git rev-list --reverse origin/main..main
+>> } else {
+>>     $commits = git rev-list --reverse main
+>> }
+>>
+>> foreach ($commit in $commits) {
+>>     git push origin "${commit}:refs/heads/main"
+>>     if ($LASTEXITCODE -ne 0) {
+>>         throw "Push stopped at $commit. Resolve the remote issue before continuing."
+>>     }
+>> }
+fatal: detected dubious ownership in repository at 'D:/Incubyte-OC/event-booking'
+'D:/Incubyte-OC/event-booking' is owned by:
+        HIREN-VARGIYA/CodexSandboxOffline (S-1-5-21-1749284515-1559253895-2582010160-1019)
+but the current user is:
+        HIREN-VARGIYA/LENOVO (S-1-5-21-1749284515-1559253895-2582010160-1001)
+To add an exception for this directory, call:
+
+        git config --global --add safe.directory D:/Incubyte-OC/event-booking
+Could not fetch GitHub; stopping.
+
+**Assistant**
+
+Git stopped before fetching or pushing because this repo was created under the sandbox account, so your Windows account treats it as an untrusted directory. This is a Git safety check, not a problem with the commits.
+
+In your PowerShell, run Git’s suggested command for this specific repo:
+
+```powershell
+git config --global --add safe.directory D:/Incubyte-OC/event-booking
+```
+
+Then rerun the push script. It will fetch first and stop safely if the remote history can’t accept the commits.
+
+**User**
+
+great 31 commits are pushed
+
+**Assistant**
+
+Great—that means the 31 commits reached your repo one by one, oldest first. The assessment PDF and reference image stayed out of the repo.
+
+**User**
+
+now I want to check this run that
+
+**Assistant**
+
+I’ll check that the app starts, beginning with the Flask API and then the React frontend. If the frontend still can’t install packages, I’ll tell you exactly what’s blocking it and what to run on your machine.
+
+**Assistant**
+
+The Flask API is running at `http://127.0.0.1:5000`. I checked it live: admin login, event creation, user registration, booking two tickets, and “My bookings” all worked. The smoke-test booking was confirmed for ₹500.
+
+The React page isn’t running yet because npm can’t access the package registry here. Once `npm install` works, run `npm run dev` from `D:\Incubyte-OC\event-booking\frontend`, then open `http://localhost:5173`. For this running local instance, the admin login is `admin@example.com` with password `admin-check-password`.
+
+**User**
+
+one is admin side and what about user?
+
+**Assistant**
+
+I created a regular user for the smoke test. Once the React frontend is running, sign in with:
+
+- Email: `smoke-1797063527@example.com`
+- Password: `smoke-pass-123`
+
+Or register another regular account from the app.
+
+**User**
+
+but here only 1 seen what about another bookings
+
+**Assistant**
+
+The page shows one row because the smoke-test user has only made one booking; “My tickets” is private to that signed-in user. I’ll add two more local demo bookings so you can inspect how the list looks with several entries.
+
+**Assistant**
+
+I added two more local demo bookings for the smoke-test user. “My tickets” should now show four booking records: City Lights, Sunday Matinee, and two separate bookings for Local smoke test.
+
+The page lists bookings for the signed-in user, one row per booking. It doesn’t combine bookings for the same event or show other users’ bookings.
+
+**User**
+
+see what you update and done that also have to push commit exactly previous one pattern should be follow okay now have to improve UI and add some more features which are want in event ticket booking system okay also make sure that go through whole the pdf so you can grab the idea perfectly
+
+**Assistant**
+
+I’ll review the full assessment PDF against the current code first, then I’ll improve the UI and add features that fit the booking workflow. I’ll keep your commit pattern: failing tests first, then a focused implementation commit, and push each commit in sequence when GitHub is reachable. I’ll also check the updated remote access before the next push.
+
+**Assistant**
+
+I’ve gone through the PDF again and confirmed the requested API and booking rules are implemented. I also see the local branch now matches `origin/main`, so the 31 commits are on the remote. I found a complete npm lockfile from the earlier install attempt; I’m checking whether it lets us install the frontend offline and verify the UI before choosing the next feature slice.
+
+**Assistant**
+
+The fetch check failed again: this workspace can’t reach GitHub on port 443, so I can’t push from here right now. I’ll still commit each verified change locally in the agreed order and retry the pushes; I won’t combine the changes into one bulk commit.
+
+**Assistant**
+
+The browser screenshot exposed an issue I couldn’t see from the static build: the event requests are failing and the organizer summary stays in its loading state. I’m checking the live API/Vite logs and will fix that before I call the UI work complete.
+
+**Assistant**
+
+The live check now works after restarting Flask with the new admin route. I inspected both screens: the organizer dashboard shows sales totals and per-event revenue, and the user page has All/Upcoming/Past/Cancelled filters. Event sorting by date, price, and name is also working. I’m updating the README/test report with the new feature and screenshots now.
+
+**Assistant**
+
+The frontend is verified with two Node tests and a successful production build using Vite 6.4.6. Screenshots of the organizer dashboard and My tickets page are included in the repository. My tickets shows bookings for the signed-in account only; other users’ bookings remain private.
 
 **Assistant**
 
