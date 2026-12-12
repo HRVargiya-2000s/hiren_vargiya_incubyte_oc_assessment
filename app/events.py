@@ -1,12 +1,67 @@
+import sqlite3
+import uuid
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, request
 
-from .auth import token_required
+from .auth import admin_required, token_required
 from .db import get_db
 
 
 events_bp = Blueprint("events", __name__)
+
+
+def _event_values(data):
+    if not isinstance(data, dict):
+        raise ValueError("Event details must be an object")
+    text_fields = ("event_code", "name", "venue", "category", "starts_at")
+    values = {}
+    for field in text_fields:
+        value = data.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field} is required")
+        values[field] = value.strip()
+    try:
+        starts_at = datetime.fromisoformat(values["starts_at"].replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("starts_at must be an ISO date-time") from error
+    if starts_at.tzinfo is None:
+        starts_at = starts_at.replace(tzinfo=timezone.utc)
+    values["starts_at"] = starts_at.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+    price = data.get("ticket_price")
+    seats = data.get("seats_available")
+    if isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0:
+        raise ValueError("ticket_price must be a non-negative number")
+    if isinstance(seats, bool) or not isinstance(seats, int) or seats < 0:
+        raise ValueError("seats_available must be a non-negative whole number")
+    values["ticket_price"] = price
+    values["seats_available"] = seats
+    return values
+
+
+@events_bp.post("")
+@token_required
+@admin_required
+def create_event():
+    try:
+        values = _event_values(request.get_json(silent=True))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    event_id = str(uuid.uuid4())
+    try:
+        get_db().execute(
+            """INSERT INTO events
+               (id, event_code, name, venue, category, starts_at, ticket_price, seats_available)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (event_id, values["event_code"], values["name"], values["venue"], values["category"],
+             values["starts_at"], values["ticket_price"], values["seats_available"]),
+        )
+        get_db().commit()
+    except sqlite3.IntegrityError:
+        get_db().rollback()
+        return jsonify(error="Event code is already in use"), 409
+    return jsonify({"id": event_id, **values}), 201
 
 
 @events_bp.get("")

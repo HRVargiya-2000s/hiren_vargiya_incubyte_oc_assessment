@@ -34,6 +34,16 @@ def token_required(view):
     return wrapped
 
 
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if g.current_user["role"] != "admin":
+            return jsonify(error="Admin access required"), 403
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 @auth_bp.post("/register")
 def register():
     data = request.get_json(silent=True) or {}
