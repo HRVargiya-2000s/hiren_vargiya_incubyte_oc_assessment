@@ -8,10 +8,10 @@ Evently is an event ticket booking app built for the Incubyte assessment. Attend
 
 | Account | Email | Password |
 | --- | --- | --- |
-| Admin | The private `ADMIN_EMAIL` value configured in Vercel | The private `ADMIN_PASSWORD` value configured in Vercel |
+| Admin | `admin@example.com` | The private `ADMIN_PASSWORD` value configured in Vercel |
 | Demo attendee | `demo.attendee@example.com` | `EventlyDemo123!` |
 
-The attendee login is a public demo account with no admin permissions. The admin password is intentionally not published in this repository; get the configured value privately from the project owner.
+The attendee login is a public demo account with no admin permissions. The admin password is intentionally not published in this repository; get the configured value privately from the project owner. The admin email shown above is the value in the local `.env`; make sure Vercel's `ADMIN_EMAIL` matches it.
 
 ## Stack
 
