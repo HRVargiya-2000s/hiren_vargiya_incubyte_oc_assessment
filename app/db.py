@@ -23,6 +23,16 @@ CREATE TABLE IF NOT EXISTS events (
     seats_available INTEGER NOT NULL CHECK (seats_available >= 0),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+CREATE TABLE IF NOT EXISTS bookings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    event_id TEXT NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
+    tickets INTEGER NOT NULL CHECK (tickets >= 1),
+    unit_price REAL NOT NULL CHECK (unit_price >= 0),
+    total_price REAL NOT NULL CHECK (total_price >= 0),
+    booked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled'))
+);
 """
 
 

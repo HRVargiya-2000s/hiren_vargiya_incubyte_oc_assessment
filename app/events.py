@@ -2,7 +2,7 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from .auth import admin_required, token_required
 from .db import get_db
@@ -134,6 +134,45 @@ def add_seats(event_id):
         (event_id,),
     ).fetchone()
     return jsonify(dict(event))
+
+
+@events_bp.post("/<event_id>/book")
+@token_required
+def book_event(event_id):
+    data = request.get_json(silent=True)
+    tickets = data.get("tickets") if isinstance(data, dict) else None
+    if isinstance(tickets, bool) or not isinstance(tickets, int) or tickets < 1:
+        return jsonify(error="tickets must be a positive whole number"), 400
+
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    event = db.execute(
+        "SELECT id, starts_at, ticket_price, seats_available FROM events WHERE id = ?", (event_id,)
+    ).fetchone()
+    if event is None:
+        db.rollback()
+        return jsonify(error="Event not found"), 404
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    if event["starts_at"] <= now:
+        db.rollback()
+        return jsonify(error="Event has already started"), 409
+    if event["seats_available"] < tickets:
+        db.rollback()
+        return jsonify(error="Not enough seats available"), 409
+
+    price = event["ticket_price"]
+    total = round(price * tickets, 2)
+    cursor = db.execute(
+        """INSERT INTO bookings (user_id, event_id, tickets, unit_price, total_price)
+           VALUES (?, ?, ?, ?, ?)""",
+        (g.current_user["id"], event_id, tickets, price, total),
+    )
+    db.execute("UPDATE events SET seats_available = seats_available - ? WHERE id = ?", (tickets, event_id))
+    db.commit()
+    return jsonify(
+        id=cursor.lastrowid, event_id=event_id, tickets=tickets, unit_price=price,
+        total_price=total, status="confirmed",
+    ), 201
 
 
 @events_bp.get("")
