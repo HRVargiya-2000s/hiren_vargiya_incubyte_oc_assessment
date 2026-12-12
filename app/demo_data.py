@@ -13,6 +13,8 @@ DEMO_EVENTS = (
 )
 DEMO_ATTENDEE_EMAIL = "demo.attendee@example.com"
 DEMO_ATTENDEE_PASSWORD = "EventlyDemo123!"
+DEMO_ADMIN_EMAIL = "assessment.admin@example.com"
+DEMO_ADMIN_PASSWORD = "EventlyAdminDemo123!"
 
 
 def seed_demo_events(app):
@@ -40,6 +42,18 @@ def seed_demo_events(app):
         db.execute(
             "INSERT INTO app_metadata (key, value) VALUES ('demo_events_seeded', '1')"
         )
+        admin_seeded = db.execute(
+            "SELECT value FROM app_metadata WHERE key = 'demo_admin_seeded'"
+        ).fetchone()
+        if not admin_seeded:
+            db.execute(
+                """INSERT INTO users (name, email, password_hash, role)
+                   VALUES (?, ?, ?, 'admin') ON CONFLICT(email) DO NOTHING""",
+                ("Assessment Demo Admin", DEMO_ADMIN_EMAIL, generate_password_hash(DEMO_ADMIN_PASSWORD)),
+            )
+            db.execute(
+                "INSERT INTO app_metadata (key, value) VALUES ('demo_admin_seeded', '1')"
+            )
         attendee_seeded = db.execute(
             "SELECT value FROM app_metadata WHERE key = 'demo_attendee_seeded'"
         ).fetchone()
