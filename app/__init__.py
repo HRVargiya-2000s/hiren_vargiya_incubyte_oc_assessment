@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 from flask import Flask
 from werkzeug.security import generate_password_hash
 
@@ -8,6 +9,7 @@ from .db import init_app as init_database
 
 
 def create_app(test_config=None):
+    load_dotenv()
     app = Flask(__name__)
     app.config.from_mapping(
         DATABASE=os.getenv("DATABASE", str(Path(app.instance_path) / "evently.sqlite3")),
