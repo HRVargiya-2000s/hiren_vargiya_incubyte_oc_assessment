@@ -123,6 +123,17 @@ def test_admin_can_create_an_event_but_event_code_must_be_unique(app, client):
     assert duplicate.json["error"] == "Event code is already in use"
 
 
+def test_event_price_must_be_finite(app, client):
+    admin = admin_token(app, client)
+    body = event_body()
+    body["ticket_price"] = float("inf")
+
+    response = client.post("/api/events", json=body, headers={"Authorization": f"Bearer {admin}"})
+
+    assert response.status_code == 400
+    assert response.json["error"] == "ticket_price must be a finite non-negative number"
+
+
 def test_admin_can_update_an_event(app, client):
     token = admin_token(app, client)
     headers = {"Authorization": f"Bearer {token}"}
