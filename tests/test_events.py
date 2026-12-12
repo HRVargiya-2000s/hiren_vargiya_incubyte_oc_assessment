@@ -106,3 +106,28 @@ def test_admin_can_create_an_event_but_event_code_must_be_unique(app, client):
     assert first.json["event_code"] == "EVT-100"
     assert duplicate.status_code == 409
     assert duplicate.json["error"] == "Event code is already in use"
+
+
+def test_admin_can_update_an_event(app, client):
+    token = admin_token(app, client)
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/events", json=event_body(), headers=headers)
+    updated_body = event_body("EVT-101")
+    updated_body["name"] = "Autumn Sessions: Late Show"
+
+    response = client.put(f"/api/events/{created.json['id']}", json=updated_body, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json["event_code"] == "EVT-101"
+    assert response.json["name"] == "Autumn Sessions: Late Show"
+
+
+def test_admin_can_delete_an_event(app, client):
+    token = admin_token(app, client)
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/events", json=event_body(), headers=headers)
+
+    response = client.delete(f"/api/events/{created.json['id']}", headers=headers)
+
+    assert response.status_code == 204
+    assert client.get(f"/api/events/{created.json['id']}", headers=headers).status_code == 404
