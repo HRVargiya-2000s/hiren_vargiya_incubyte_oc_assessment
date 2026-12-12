@@ -18,3 +18,18 @@ export function filterBookings(bookings, filter = 'all', now = Date.now()) {
     return true;
   });
 }
+
+export function normalizeQuantity(value, seatsAvailable) {
+  const seats = Math.max(0, Number(seatsAvailable) || 0);
+  if (!seats) return 0;
+  const quantity = Number(value);
+  return Math.min(seats, Math.max(1, Number.isFinite(quantity) ? Math.floor(quantity) : 1));
+}
+
+export function ticketTotal(price, quantity) {
+  return Math.round((Number(price) * Number(quantity) + Number.EPSILON) * 100) / 100;
+}
+
+export function readTheme(value) {
+  return value === 'dark' ? 'dark' : 'light';
+}

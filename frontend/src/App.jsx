@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { filterBookings, sortEvents } from './selectors.js';
+import { filterBookings, normalizeQuantity, readTheme, sortEvents, ticketTotal } from './selectors.js';
 
 const savedUser = () => {
   try { return JSON.parse(localStorage.getItem('evently_user') || 'null'); }
@@ -44,6 +44,12 @@ function App() {
   const [quantities, setQuantities] = useState({});
   const [adminOpen, setAdminOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [theme, setTheme] = useState(() => readTheme(localStorage.getItem('evently_theme')));
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('evently_theme', theme);
+  }, [theme]);
 
   const loadEvents = async (filters = null) => {
     if (!token) return;
@@ -176,6 +182,7 @@ function App() {
           </>}
         </nav>
         <div className="topbar-right">
+          <button className="theme-toggle" type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾' : '☀'}<span>{theme === 'light' ? 'Dark' : 'Light'}</span></button>
           {user?.role === 'admin' && <button className="admin-link" onClick={() => { setPage('events'); setEditing(null); setAdminOpen(!adminOpen); }}>Manage events</button>}
           {user ? <><span className="user-name">{user.name}</span><button className="avatar" aria-label="Sign out" title="Sign out" onClick={signOut}>{user.name.slice(0, 1).toUpperCase()}</button></> : <span className="eyebrow">A little more life, offline</span>}
         </div>
@@ -226,7 +233,7 @@ function App() {
               <div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Coming up soon</h2></div><div className="section-tools"><label className="sort-control"><span className="field-label">SORT BY</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date">Date</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name</option></select></label><span className="event-count">{events.length} {events.length === 1 ? 'event' : 'events'}</span></div></div>
               {error && <ErrorNotice message={error} onClose={() => setError('')} />}
               {loading ? <div className="empty-state">Finding the good stuff…</div> : sortedEvents.length ? <div className="event-grid">
-                {sortedEvents.map((item, index) => <EventCard key={item.id} item={item} index={index} quantity={quantities[item.id] || 1} onQuantity={(value) => setQuantities({ ...quantities, [item.id]: value })} onBook={() => book(item)} isAdmin={user.role === 'admin'} onEdit={() => startEditing(item)} onDelete={() => removeEvent(item)} onAddSeats={(seats) => addSeats(item, seats)} />)}
+                {sortedEvents.map((item, index) => <EventCard key={item.id} item={item} index={index} quantity={normalizeQuantity(quantities[item.id] || 1, item.seats_available)} onQuantity={(value) => setQuantities({ ...quantities, [item.id]: normalizeQuantity(value, item.seats_available) })} onBook={() => book(item)} isAdmin={user.role === 'admin'} onEdit={() => startEditing(item)} onDelete={() => removeEvent(item)} onAddSeats={(seats) => addSeats(item, seats)} />)}
               </div> : <div className="empty-state"><span className="empty-spark">✳</span><h3>Nothing on the calendar just yet.</h3><p>Try a different search or check back in a little while.</p></div>}
             </section>
           </> : <section className="wrap event-section booking-section">
@@ -323,7 +330,7 @@ function EventCard({ item, index, quantity, onQuantity, onBook, isAdmin, onEdit,
       <div className="event-date"><span className="date-mark">↗</span>{formatDate(item.starts_at)}</div>
       <h3>{item.name}</h3>
       <p className="event-venue">{item.venue}<span>·</span>{item.seats_available ? `${item.seats_available} seats left` : 'Sold out'}</p>
-      <div className="event-card-bottom"><div className="event-price"><strong>{money(item.ticket_price)}</strong><span> / ticket</span></div>
+      <div className="event-card-bottom"><div className="event-price"><strong>{money(item.ticket_price)}</strong><span> / ticket</span><small className="ticket-total">{quantity} {quantity === 1 ? 'ticket' : 'tickets'} · {money(ticketTotal(item.ticket_price, quantity))}</small></div>
         <div className="book-control"><input aria-label={`Number of tickets for ${item.name}`} type="number" min="1" max={item.seats_available} value={quantity} disabled={!item.seats_available || started} onChange={(e) => onQuantity(Math.max(1, Number(e.target.value)))} /><button className="book-button" onClick={onBook} disabled={!item.seats_available || started}>{item.seats_available ? 'Book' : 'Sold out'} <span>↗</span></button></div>
       </div>
       {isAdmin && <div className="admin-card-actions"><button onClick={onEdit}>Edit</button><form className="add-seats-form" onSubmit={(event) => { event.preventDefault(); onAddSeats(seatCount); }}><input aria-label={`Seats to add for ${item.name}`} type="number" min="1" value={seatCount} onChange={(event) => setSeatCount(Number(event.target.value))} /><button type="submit">Add seats</button></form><button onClick={onDelete}>Delete</button></div>}
