@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from flask import Flask
+from werkzeug.security import generate_password_hash
 
 from .db import init_app as init_database
 
@@ -12,12 +13,16 @@ def create_app(test_config=None):
         DATABASE=os.getenv("DATABASE", str(Path(app.instance_path) / "evently.sqlite3")),
         JWT_SECRET=os.getenv("JWT_SECRET", "change-this-development-secret"),
         JWT_TTL_SECONDS=60 * 60 * 24,
+        ADMIN_NAME=os.getenv("ADMIN_NAME", "Event Admin"),
+        ADMIN_EMAIL=os.getenv("ADMIN_EMAIL"),
+        ADMIN_PASSWORD=os.getenv("ADMIN_PASSWORD"),
     )
     if test_config:
         app.config.update(test_config)
 
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     init_database(app)
+    _bootstrap_admin(app)
 
     from .auth import auth_bp
     from .bookings import bookings_bp
@@ -27,3 +32,21 @@ def create_app(test_config=None):
     app.register_blueprint(events_bp, url_prefix="/api/events")
     app.register_blueprint(bookings_bp, url_prefix="/api/bookings")
     return app
+
+
+def _bootstrap_admin(app):
+    email = app.config.get("ADMIN_EMAIL")
+    password = app.config.get("ADMIN_PASSWORD")
+    if not email and not password:
+        return
+    if not email or not password or len(password) < 8:
+        raise ValueError("Set both ADMIN_EMAIL and an ADMIN_PASSWORD of at least 8 characters")
+    with app.app_context():
+        from .db import get_db
+
+        get_db().execute(
+            """INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')
+               ON CONFLICT(email) DO UPDATE SET name = excluded.name, role = 'admin'""",
+            (app.config["ADMIN_NAME"], email.strip().lower(), generate_password_hash(password)),
+        )
+        get_db().commit()
