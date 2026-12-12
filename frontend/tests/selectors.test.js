@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { filterBookings, normalizeQuantity, readTheme, sortEvents, ticketTotal } from '../src/selectors.js';
+import { filterBookings, filterHypedEvents, normalizeQuantity, readTheme, sortEvents, ticketTotal, toggleHype } from '../src/selectors.js';
 
 
 const events = [
@@ -51,4 +51,17 @@ test('saved theme accepts only light or dark and defaults to light', () => {
   assert.equal(readTheme('light'), 'light');
   assert.equal(readTheme('system'), 'light');
   assert.equal(readTheme(null), 'light');
+});
+
+test('hype toggling adds and removes an event without mutating saved ids', () => {
+  const saved = [2];
+  assert.deepEqual(toggleHype(saved, 1), [2, 1]);
+  assert.deepEqual(toggleHype(saved, 2), []);
+  assert.deepEqual(saved, [2]);
+});
+
+test('hyped event view only returns saved events in the original order', () => {
+  const items = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  assert.deepEqual(filterHypedEvents(items, [3, 1]), [{ id: 1 }, { id: 3 }]);
+  assert.deepEqual(filterHypedEvents(items, []), []);
 });
