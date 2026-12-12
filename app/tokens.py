@@ -25,14 +25,14 @@ def read_token(token, secret):
     try:
         header, payload, signature = token.split(".")
         header_data = json.loads(base64.urlsafe_b64decode(header + "=" * (-len(header) % 4)))
-        if header_data.get("alg") != "HS256":
+        if not isinstance(header_data, dict) or header_data.get("alg") != "HS256":
             raise InvalidToken("Unsupported token algorithm")
         signing_input = f"{header}.{payload}"
         expected = _encode(hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest())
         if not hmac.compare_digest(signature, expected):
             raise InvalidToken("Invalid token signature")
         claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-        if not isinstance(claims.get("sub"), int) or claims.get("exp", 0) <= time.time():
+        if not isinstance(claims, dict) or not isinstance(claims.get("sub"), int) or claims.get("exp", 0) <= time.time():
             raise InvalidToken("Expired or invalid token")
         return claims
     except (ValueError, TypeError, KeyError, json.JSONDecodeError) as error:

@@ -12,6 +12,13 @@ from .tokens import InvalidToken, create_token, read_token
 auth_bp = Blueprint("auth", __name__)
 
 
+def _json_object():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    return data
+
+
 def token_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -46,7 +53,9 @@ def admin_required(view):
 
 @auth_bp.post("/register")
 def register():
-    data = request.get_json(silent=True) or {}
+    data = _json_object()
+    if data is None:
+        return jsonify(error="Request body must be a JSON object"), 400
     name = data.get("name", "").strip() if isinstance(data.get("name", ""), str) else ""
     email = data.get("email", "").strip().lower() if isinstance(data.get("email", ""), str) else ""
     password = data.get("password", "")
@@ -68,7 +77,9 @@ def register():
 
 @auth_bp.post("/login")
 def login():
-    data = request.get_json(silent=True) or {}
+    data = _json_object()
+    if data is None:
+        return jsonify(error="Request body must be a JSON object"), 400
     email = data.get("email", "").strip().lower() if isinstance(data.get("email", ""), str) else ""
     password = data.get("password", "")
     user = get_db().execute(
