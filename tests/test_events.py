@@ -206,8 +206,13 @@ def test_booking_reserves_seats_and_keeps_the_price_at_booking_time(app, client)
         json={"tickets": 2},
         headers=user_headers,
     )
+    with app.app_context():
+        seats_after_booking = get_db().execute(
+            "SELECT seats_available FROM events WHERE id = ?", (created.json["id"],)
+        ).fetchone()[0]
     updated = event_body()
     updated["ticket_price"] = 99
+    updated["seats_available"] = seats_after_booking
     client.put(f"/api/events/{created.json['id']}", json=updated, headers={"Authorization": f"Bearer {admin}"})
     bookings = client.get("/api/bookings/me", headers=user_headers)
 
@@ -219,7 +224,7 @@ def test_booking_reserves_seats_and_keeps_the_price_at_booking_time(app, client)
     assert bookings.json[0]["total_price"] == 70
     with app.app_context():
         seats = get_db().execute("SELECT seats_available FROM events WHERE id = ?", (created.json["id"],)).fetchone()[0]
-        assert seats == 78
+        assert seats == seats_after_booking == 78
 
 
 def test_invalid_and_oversized_bookings_do_not_change_inventory(app, client):
