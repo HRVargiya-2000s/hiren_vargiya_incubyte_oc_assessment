@@ -64,6 +64,55 @@ def create_event():
     return jsonify({"id": event_id, **values}), 201
 
 
+@events_bp.put("/<event_id>")
+@token_required
+@admin_required
+def update_event(event_id):
+    try:
+        values = _event_values(request.get_json(silent=True))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    try:
+        cursor = get_db().execute(
+            """UPDATE events SET event_code = ?, name = ?, venue = ?, category = ?,
+                      starts_at = ?, ticket_price = ?, seats_available = ? WHERE id = ?""",
+            (values["event_code"], values["name"], values["venue"], values["category"],
+             values["starts_at"], values["ticket_price"], values["seats_available"], event_id),
+        )
+    except sqlite3.IntegrityError:
+        get_db().rollback()
+        return jsonify(error="Event code is already in use"), 409
+    if cursor.rowcount == 0:
+        get_db().rollback()
+        return jsonify(error="Event not found"), 404
+    try:
+        get_db().commit()
+    except sqlite3.IntegrityError:
+        get_db().rollback()
+        return jsonify(error="Event code is already in use"), 409
+    return jsonify({"id": event_id, **values})
+
+
+@events_bp.delete("/<event_id>")
+@token_required
+@admin_required
+def delete_event(event_id):
+    try:
+        cursor = get_db().execute("DELETE FROM events WHERE id = ?", (event_id,))
+    except sqlite3.IntegrityError:
+        get_db().rollback()
+        return jsonify(error="Event has bookings and cannot be deleted"), 409
+    if cursor.rowcount == 0:
+        get_db().rollback()
+        return jsonify(error="Event not found"), 404
+    try:
+        get_db().commit()
+    except sqlite3.IntegrityError:
+        get_db().rollback()
+        return jsonify(error="Event has bookings and cannot be deleted"), 409
+    return "", 204
+
+
 @events_bp.get("")
 @token_required
 def list_events():
