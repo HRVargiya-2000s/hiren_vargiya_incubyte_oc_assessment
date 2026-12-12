@@ -148,3 +148,32 @@ def test_admin_can_delete_an_event(app, client):
     assert response.status_code == 204
     with app.app_context():
         assert get_db().execute("SELECT id FROM events WHERE id = ?", (created.json["id"],)).fetchone() is None
+
+
+def test_admin_can_add_seats_to_an_event(app, client):
+    token = admin_token(app, client)
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/events", json=event_body(), headers=headers)
+
+    response = client.post(
+        f"/api/events/{created.json['id']}/add-seats",
+        json={"seats": 20},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json["seats_available"] == 100
+
+
+def test_regular_user_cannot_add_seats(app, client):
+    admin = admin_token(app, client)
+    created = client.post("/api/events", json=event_body(), headers={"Authorization": f"Bearer {admin}"})
+    user = user_token(client)
+
+    response = client.post(
+        f"/api/events/{created.json['id']}/add-seats",
+        json={"seats": 5},
+        headers={"Authorization": f"Bearer {user}"},
+    )
+
+    assert response.status_code == 403
