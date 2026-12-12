@@ -93,3 +93,23 @@ def test_jwt_header_must_use_hs256(client):
     )
 
     assert response.status_code == 401
+
+
+def test_auth_endpoints_reject_non_object_json(client):
+    register_response = client.post("/api/auth/register", json=["not", "an", "object"])
+    login_response = client.post("/api/auth/login", json=["not", "an", "object"])
+
+    assert register_response.status_code == 400
+    assert login_response.status_code == 400
+
+
+def test_malformed_jwt_json_returns_unauthorized(client):
+    header = base64.urlsafe_b64encode(b"[]").rstrip(b"=").decode()
+    payload = base64.urlsafe_b64encode(b"{}").rstrip(b"=").decode()
+
+    response = client.get(
+        "/api/events",
+        headers={"Authorization": f"Bearer {header}.{payload}.invalid"},
+    )
+
+    assert response.status_code == 401
