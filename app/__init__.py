@@ -20,6 +20,8 @@ def create_app(test_config=None):
     init_database(app)
 
     from .auth import auth_bp
+    from .events import events_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
+    app.register_blueprint(events_bp, url_prefix="/api/events")
     return app
