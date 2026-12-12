@@ -82,6 +82,21 @@ def test_event_search_filters_by_category_and_maximum_price(app, client):
     assert [event["event_code"] for event in response.json] == ["EVT-1"]
 
 
+def test_event_search_includes_the_entire_end_date(app, client):
+    event_date = (datetime.now(timezone.utc) + timedelta(days=4)).date()
+    evening = datetime.combine(event_date, datetime.min.time(), timezone.utc).replace(hour=20).isoformat().replace("+00:00", "Z")
+    insert_event(app, "EVT-END-OF-DAY", "Late Set", "concert", 20, evening)
+    token = user_token(client)
+
+    response = client.get(
+        f"/api/events/search?from_date={event_date.isoformat()}&to_date={event_date.isoformat()}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert [event["event_code"] for event in response.json] == ["EVT-END-OF-DAY"]
+
+
 def test_regular_user_cannot_create_an_event(client):
     token = user_token(client)
 
