@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, abort, send_from_directory
 from werkzeug.security import generate_password_hash
 
 from .db import init_app as init_database
@@ -18,6 +18,10 @@ def create_app(test_config=None):
         ADMIN_NAME=os.getenv("ADMIN_NAME", "Event Admin"),
         ADMIN_EMAIL=os.getenv("ADMIN_EMAIL"),
         ADMIN_PASSWORD=os.getenv("ADMIN_PASSWORD"),
+        FRONTEND_DIST=os.getenv(
+            "FRONTEND_DIST",
+            str(Path(__file__).resolve().parent.parent / "frontend" / "dist"),
+        ),
     )
     if test_config:
         app.config.update(test_config)
@@ -35,6 +39,22 @@ def create_app(test_config=None):
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
     app.register_blueprint(events_bp, url_prefix="/api/events")
     app.register_blueprint(bookings_bp, url_prefix="/api/bookings")
+
+    @app.get("/")
+    def frontend_index():
+        return send_from_directory(app.config["FRONTEND_DIST"], "index.html")
+
+    @app.get("/<path:requested_path>")
+    def frontend_routes(requested_path):
+        if requested_path == "api" or requested_path.startswith("api/"):
+            abort(404)
+
+        frontend_dist = Path(app.config["FRONTEND_DIST"])
+        requested_file = frontend_dist / requested_path
+        if requested_file.is_file():
+            return send_from_directory(frontend_dist, requested_path)
+        return send_from_directory(frontend_dist, "index.html")
+
     return app
 
 

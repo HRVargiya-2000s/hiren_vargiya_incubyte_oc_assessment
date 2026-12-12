@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: evently
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /
+    disk:
+      name: evently-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE
+        value: /var/data/evently.sqlite3
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_NAME
+        value: Event Admin
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
