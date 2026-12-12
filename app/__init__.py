@@ -18,6 +18,7 @@ def create_app(test_config=None):
         ADMIN_NAME=os.getenv("ADMIN_NAME", "Event Admin"),
         ADMIN_EMAIL=os.getenv("ADMIN_EMAIL"),
         ADMIN_PASSWORD=os.getenv("ADMIN_PASSWORD"),
+        SEED_DEMO_EVENTS=os.getenv("SEED_DEMO_EVENTS", "0").strip().lower() in {"1", "true", "yes"},
         FRONTEND_DIST=os.getenv(
             "FRONTEND_DIST",
             str(Path(__file__).resolve().parent.parent / "frontend" / "dist"),
@@ -28,6 +29,10 @@ def create_app(test_config=None):
 
     Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
     init_database(app)
+    if app.config["SEED_DEMO_EVENTS"]:
+        from .demo_data import seed_demo_events
+
+        seed_demo_events(app)
     _bootstrap_admin(app)
 
     from .auth import auth_bp

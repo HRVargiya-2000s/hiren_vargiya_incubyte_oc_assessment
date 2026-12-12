@@ -1,0 +1,39 @@
+from datetime import datetime, timedelta, timezone
+
+from .db import get_db
+
+
+DEMO_EVENTS = (
+    ("DEMO-CONCERT", "Indie After Hours", "The Courtyard, Ahmedabad", "concert", 799, 120, 18),
+    ("DEMO-CONFERENCE", "Product Makers Meetup", "Riverside Hall, Ahmedabad", "conference", 499, 80, 25),
+    ("DEMO-SPORTS", "Sunday Run Club", "Sabarmati Riverfront, Ahmedabad", "sports", 199, 60, 32),
+    ("DEMO-THEATRE", "The Last Monsoon", "Natarani Amphitheatre, Ahmedabad", "theatre", 650, 90, 40),
+)
+
+
+def seed_demo_events(app):
+    with app.app_context():
+        db = get_db()
+        seeded = db.execute(
+            "SELECT value FROM app_metadata WHERE key = 'demo_events_seeded'"
+        ).fetchone()
+        if seeded:
+            return
+
+        has_events = db.execute("SELECT 1 FROM events LIMIT 1").fetchone()
+        if not has_events:
+            now = datetime.now(timezone.utc)
+            for code, name, venue, category, price, seats, days_ahead in DEMO_EVENTS:
+                starts_at = (now + timedelta(days=days_ahead)).replace(microsecond=0)
+                starts_at_text = starts_at.isoformat().replace("+00:00", "Z")
+                db.execute(
+                    """INSERT INTO events
+                       (id, event_code, name, venue, category, starts_at, ticket_price, seats_available)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (f"demo-{code.lower()}", code, name, venue, category, starts_at_text, price, seats),
+                )
+
+        db.execute(
+            "INSERT INTO app_metadata (key, value) VALUES ('demo_events_seeded', '1')"
+        )
+        db.commit()
