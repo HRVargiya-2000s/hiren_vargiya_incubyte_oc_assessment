@@ -193,3 +193,61 @@ def test_admin_cannot_add_a_non_positive_number_of_seats(app, client):
     assert response.status_code == 400
     assert response.json["error"] == "seats must be a positive whole number"
     assert created.json["seats_available"] == 80
+
+
+def test_booking_reserves_seats_and_keeps_the_price_at_booking_time(app, client):
+    admin = admin_token(app, client)
+    created = client.post("/api/events", json=event_body(), headers={"Authorization": f"Bearer {admin}"})
+    user = user_token(client)
+    user_headers = {"Authorization": f"Bearer {user}"}
+
+    response = client.post(
+        f"/api/events/{created.json['id']}/book",
+        json={"tickets": 2},
+        headers=user_headers,
+    )
+    updated = event_body()
+    updated["ticket_price"] = 99
+    client.put(f"/api/events/{created.json['id']}", json=updated, headers={"Authorization": f"Bearer {admin}"})
+    bookings = client.get("/api/bookings/me", headers=user_headers)
+
+    assert response.status_code == 201
+    assert response.json["tickets"] == 2
+    assert response.json["total_price"] == 70
+    assert response.json["status"] == "confirmed"
+    assert bookings.status_code == 200
+    assert bookings.json[0]["total_price"] == 70
+    with app.app_context():
+        seats = get_db().execute("SELECT seats_available FROM events WHERE id = ?", (created.json["id"],)).fetchone()[0]
+        assert seats == 78
+
+
+def test_invalid_and_oversized_bookings_do_not_change_inventory(app, client):
+    admin = admin_token(app, client)
+    created = client.post("/api/events", json=event_body(), headers={"Authorization": f"Bearer {admin}"})
+    user = user_token(client)
+    headers = {"Authorization": f"Bearer {user}"}
+
+    invalid = client.post(f"/api/events/{created.json['id']}/book", json={"tickets": 0}, headers=headers)
+    too_many = client.post(f"/api/events/{created.json['id']}/book", json={"tickets": 81}, headers=headers)
+
+    assert invalid.status_code == 400
+    assert too_many.status_code == 409
+    with app.app_context():
+        seats = get_db().execute("SELECT seats_available FROM events WHERE id = ?", (created.json["id"],)).fetchone()[0]
+        assert seats == 80
+
+
+def test_past_event_cannot_be_booked(app, client):
+    past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat().replace("+00:00", "Z")
+    insert_event(app, "PAST-1", "Old Show", "concert", 20, past)
+    user = user_token(client)
+
+    response = client.post(
+        "/api/events/PAST-1/book",
+        json={"tickets": 1},
+        headers={"Authorization": f"Bearer {user}"},
+    )
+
+    assert response.status_code == 409
+    assert response.json["error"] == "Event has already started"
