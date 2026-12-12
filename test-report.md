@@ -14,4 +14,4 @@ The tests ran against temporary SQLite databases on Python 3.14.0. The additiona
 
 The Python environment printed a compatibility warning from its preinstalled LangSmith/Pydantic v1 package on Python 3.14; it did not affect the test result.
 
-The Docker image was not built in this workspace because Docker is not installed. The frontend production build and Flask serving tests passed locally.
+The hosted deployment has not been run from this workspace; it does not have access to the user's hosting account. The frontend production build and Flask serving tests passed locally.

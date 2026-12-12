@@ -78,19 +78,88 @@ py -m app.server
 
 Open `http://127.0.0.1:5000`. Flask serves the built React app and the API from the same origin. The SQLite database remains at `instance/evently.sqlite3`.
 
-## Deploy with one click
+## Free deployment with PythonAnywhere
 
-The Render Blueprint deploys the React build and Flask API as one web service. Render assigns one public URL for the app and API. The Blueprint also stores SQLite under a persistent disk so bookings survive app restarts and redeploys.
+PythonAnywhere's free account can run this Flask app and keep its SQLite file in the persistent home directory. It provides one web app and up to 512 MiB of storage; free web apps expire after one month and need to be renewed from the account. Check the [current free account limits](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/) before deploying.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/HRVargiya-2000s/hiren_vargiya_incubyte_oc_assessment)
+This is a one-time manual setup rather than a one-click deploy. After setup, the frontend and API use the same public URL from your PythonAnywhere account. The site uses a `pythonanywhere.com` subdomain; custom domains require a paid account.
 
-1. Push the project and `render.yaml` to the `main` branch of the repository linked above.
-2. Click **Deploy to Render** and connect Render to GitHub. If the repository is private, grant Render's GitHub App access to it.
-3. Enter the `ADMIN_EMAIL` and `ADMIN_PASSWORD` values Render requests. Render generates `JWT_SECRET` for the service.
-4. Review and approve the service and persistent disk. The disk requires a paid Render web service and has a separate storage charge; see [Render service pricing](https://render.com/pricing) and [persistent disk details](https://render.com/docs/disks) before approving.
-5. When the deployment is live, open the `onrender.com` URL shown in the Render dashboard. Register a regular account to book tickets, or sign in with the configured admin account to manage events.
+### 1. Create the free web app
 
-The first deployment provisions the service; it does not immediately open a live site without account authorization. Render requires you to review and approve resources in your account. The Blueprint disables automatic redeploys; after later code changes, use **Manual Deploy** in Render. A persistent disk is attached to one service instance, which is appropriate for this SQLite setup.
+Create a [free PythonAnywhere account](https://www.pythonanywhere.com/registration/register/beginner/). In **Web**, choose **Add a new web app**, select **Manual configuration**, and choose a supported Python version (3.10 or later).
+
+### 2. Download and install Evently
+
+In a PythonAnywhere Bash console, clone this repository and install the backend packages. Replace the repository URL if you deploy a fork.
+
+```bash
+cd ~
+git clone https://github.com/HRVargiya-2000s/hiren_vargiya_incubyte_oc_assessment.git evently
+cd ~/evently
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Use the same Python version you selected when creating the web app if it is not `python3.13`. For a private repository, configure GitHub access on PythonAnywhere before cloning; do not put an access token in a saved command or commit it to Git.
+
+### 3. Build the React frontend
+
+Install Node.js in the Bash console with NVM, then build the frontend:
+
+```bash
+git clone --depth 1 https://github.com/nvm-sh/nvm.git ~/.nvm
+source ~/.nvm/nvm.sh
+nvm install 22
+cd ~/evently/frontend
+npm ci
+npm run build
+```
+
+The compiled files are created in `frontend/dist`. The Flask app serves that build and the `/api` endpoints from the same site. PythonAnywhere documents this React and Flask setup in its [React deployment guide](https://help.pythonanywhere.com/pages/React/).
+
+### 4. Configure the WSGI app and credentials
+
+Open the WSGI configuration file linked from the PythonAnywhere **Web** tab. Replace `YOUR_USERNAME` with your PythonAnywhere username and set private credentials in this file:
+
+```python
+import os
+import sys
+
+project = "/home/YOUR_USERNAME/evently"
+os.chdir(project)
+if project not in sys.path:
+    sys.path.insert(0, project)
+
+os.environ["JWT_SECRET"] = "replace-with-a-long-random-secret"
+os.environ["ADMIN_NAME"] = "Event Admin"
+os.environ["ADMIN_EMAIL"] = "admin@example.com"
+os.environ["ADMIN_PASSWORD"] = "choose-a-private-password"
+
+from app import create_app
+application = create_app()
+```
+
+Keep these values in the private PythonAnywhere WSGI file, not in the Git repository. Use a password of at least eight characters. The SQLite database is created at `~/evently/instance/evently.sqlite3` and persists in your account's home directory.
+
+In the **Web** tab, set the virtualenv to `/home/YOUR_USERNAME/evently/.venv`, then click **Reload**. The React build, API, and SQLite database are now available through the single site URL shown in the Web tab. Register a regular account to book tickets, or sign in with the configured admin account to manage events.
+
+### 5. Update the site later
+
+In a Bash console, pull the latest code and rebuild the React app:
+
+```bash
+cd ~/evently
+git pull
+source .venv/bin/activate
+pip install -r requirements.txt
+source ~/.nvm/nvm.sh
+cd frontend
+npm ci
+npm run build
+```
+
+Then click **Reload** in the **Web** tab. Sign in to PythonAnywhere before the free app's monthly expiry to renew it. Free accounts have limited storage and one web worker, so this deployment is intended for an assessment demo and light use.
 
 ## Tests
 
