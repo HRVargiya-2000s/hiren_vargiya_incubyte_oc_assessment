@@ -1,3 +1,4 @@
+import math
 import sqlite3
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -31,8 +32,8 @@ def _event_values(data):
 
     price = data.get("ticket_price")
     seats = data.get("seats_available")
-    if isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0:
-        raise ValueError("ticket_price must be a non-negative number")
+    if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price < 0:
+        raise ValueError("ticket_price must be a finite non-negative number")
     if isinstance(seats, bool) or not isinstance(seats, int) or seats < 0:
         raise ValueError("seats_available must be a non-negative whole number")
     values["ticket_price"] = price
@@ -220,7 +221,7 @@ def search_events():
         if value:
             try:
                 price = float(value)
-                if price < 0:
+                if not math.isfinite(price) or price < 0:
                     raise ValueError
             except ValueError:
                 return jsonify(error=f"{key} must be a non-negative number"), 400
