@@ -9,6 +9,8 @@ def app(tmp_path):
         "TESTING": True,
         "DATABASE": str(tmp_path / "test.sqlite3"),
         "JWT_SECRET": "test-secret",
+        "ADMIN_EMAIL": "",
+        "ADMIN_PASSWORD": "",
     })
     yield application
 
