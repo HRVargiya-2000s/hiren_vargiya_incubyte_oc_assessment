@@ -177,3 +177,19 @@ def test_regular_user_cannot_add_seats(app, client):
     )
 
     assert response.status_code == 403
+
+
+def test_admin_cannot_add_a_non_positive_number_of_seats(app, client):
+    admin = admin_token(app, client)
+    headers = {"Authorization": f"Bearer {admin}"}
+    created = client.post("/api/events", json=event_body(), headers=headers)
+
+    response = client.post(
+        f"/api/events/{created.json['id']}/add-seats",
+        json={"seats": 0},
+        headers=headers,
+    )
+
+    assert response.status_code == 400
+    assert response.json["error"] == "seats must be a positive whole number"
+    assert created.json["seats_available"] == 80
