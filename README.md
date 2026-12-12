@@ -174,7 +174,6 @@ Work is organized in small kata steps: a focused `test:` commit specifies behavi
 
 ![Booking list with status filters](docs/screenshots/my-tickets.png)
 
-The assessment PDF and the separate reference commit-history image are kept outside this repository.
 
 ## My AI Usage
 
