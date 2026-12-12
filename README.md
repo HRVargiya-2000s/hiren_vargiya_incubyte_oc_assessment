@@ -130,15 +130,16 @@ The backend tests use temporary SQLite databases and do not modify the local app
 - Register and sign in using JWT authentication
 - Browse and search events by name, venue, category, date, and price
 - Sort events by date, price, or name
-- See available seats and a live total while choosing ticket quantity; quantity is capped at remaining inventory
+- Save events to the account-specific `My Hype` list
+- Review event dates, venues, availability, ticket quantity, and the live reservation total before booking
+- Choose multiple tickets, capped at remaining inventory
 - Switch between light and dark themes; the preference is saved in the browser
-- Book multiple tickets when seats are available
 - View and cancel your own eligible bookings
 - Create, update, and delete events as an administrator
 - Increase event seat counts as an administrator
 - Review organizer sales totals and per-event revenue
 
-`My tickets` lists bookings for the signed-in user only. The organizer overview shows sales totals and event-level figures. Booking totals in the event list use the selected ticket quantity and unit price.
+`My tickets` lists bookings for the signed-in user only. The organizer overview shows sales totals and event-level figures. Saved events are kept in browser storage per account on the current browser.
 
 ## API outline
 
