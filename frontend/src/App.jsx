@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { filterBookings, sortEvents } from './selectors.js';
 
 const savedUser = () => {
   try { return JSON.parse(localStorage.getItem('evently_user') || 'null'); }
@@ -33,6 +34,9 @@ function App() {
   const [page, setPage] = useState('events');
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [sortBy, setSortBy] = useState('date');
+  const [bookingFilter, setBookingFilter] = useState('all');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -60,7 +64,19 @@ function App() {
     catch (problem) { setError(problem.message); }
   };
 
-  useEffect(() => { if (token) { loadEvents(); loadBookings(); } }, [token]);
+  const loadSummary = async () => {
+    if (user?.role !== 'admin') return;
+    try { setSummary(await api('/api/admin/summary', { token })); }
+    catch (problem) { setError(problem.message); }
+  };
+
+  useEffect(() => {
+    if (token) {
+      loadEvents();
+      loadBookings();
+      if (user?.role === 'admin') loadSummary();
+    }
+  }, [token, user?.role]);
 
   const setMessage = (message) => {
     setNotice(message);
@@ -91,7 +107,7 @@ function App() {
     try {
       await api(`/api/events/${eventItem.id}/book`, { token, method: 'POST', body: JSON.stringify({ tickets }) });
       setMessage('Your tickets are confirmed. See you there.');
-      await Promise.all([loadEvents(), loadBookings()]);
+      await Promise.all([loadEvents(), loadBookings(), loadSummary()]);
     } catch (problem) { setError(problem.message); }
   };
 
@@ -99,7 +115,7 @@ function App() {
     try {
       await api(`/api/bookings/${booking.id}/cancel`, { token, method: 'POST' });
       setMessage('Booking cancelled and seats returned.');
-      await Promise.all([loadBookings(), loadEvents()]);
+      await Promise.all([loadBookings(), loadEvents(), loadSummary()]);
     } catch (problem) { setError(problem.message); }
   };
 
@@ -120,7 +136,7 @@ function App() {
         await api('/api/events', { token, method: 'POST', body: JSON.stringify(payload) });
         setMessage('Event added.');
       }
-      setEditing(null); setAdminOpen(false); await loadEvents();
+      setEditing(null); setAdminOpen(false); await Promise.all([loadEvents(), loadSummary()]);
     } catch (problem) { setError(problem.message); }
   };
 
@@ -128,14 +144,14 @@ function App() {
     if (!window.confirm(`Delete ${eventItem.name}?`)) return;
     try {
       await api(`/api/events/${eventItem.id}`, { token, method: 'DELETE' });
-      setMessage('Event deleted.'); await loadEvents();
+      setMessage('Event deleted.'); await Promise.all([loadEvents(), loadSummary()]);
     } catch (problem) { setError(problem.message); }
   };
 
   const addSeats = async (eventItem, seats) => {
     try {
       await api(`/api/events/${eventItem.id}/add-seats`, { token, method: 'POST', body: JSON.stringify({ seats }) });
-      setMessage('Seats added.'); await loadEvents();
+      setMessage('Seats added.'); await Promise.all([loadEvents(), loadSummary()]);
     } catch (problem) { setError(problem.message); }
   };
 
@@ -146,6 +162,8 @@ function App() {
   };
 
   const heading = useMemo(() => page === 'bookings' ? 'Your plans, in one place.' : 'Make a night of it.', [page]);
+  const sortedEvents = useMemo(() => sortEvents(events, sortBy), [events, sortBy]);
+  const visibleBookings = useMemo(() => filterBookings(bookings, bookingFilter), [bookings, bookingFilter]);
 
   return (
     <div className="app-shell">
@@ -180,6 +198,8 @@ function App() {
             </div>
           </section>
 
+          {user?.role === 'admin' && page === 'events' && <AdminOverview summary={summary} />}
+
           {page === 'events' ? <>
             <section className="wrap search-wrap">
               <form className="search-panel" onSubmit={search}>
@@ -203,16 +223,17 @@ function App() {
             {adminOpen && user.role === 'admin' && <AdminForm editing={editing} onClose={() => { setAdminOpen(false); setEditing(null); }} onSave={saveEvent} />}
 
             <section className="wrap event-section">
-              <div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Coming up soon</h2></div><span className="event-count">{events.length} {events.length === 1 ? 'event' : 'events'}</span></div>
+              <div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Coming up soon</h2></div><div className="section-tools"><label className="sort-control"><span className="field-label">SORT BY</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date">Date</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name</option></select></label><span className="event-count">{events.length} {events.length === 1 ? 'event' : 'events'}</span></div></div>
               {error && <ErrorNotice message={error} onClose={() => setError('')} />}
-              {loading ? <div className="empty-state">Finding the good stuff…</div> : events.length ? <div className="event-grid">
-                {events.map((item, index) => <EventCard key={item.id} item={item} index={index} quantity={quantities[item.id] || 1} onQuantity={(value) => setQuantities({ ...quantities, [item.id]: value })} onBook={() => book(item)} isAdmin={user.role === 'admin'} onEdit={() => startEditing(item)} onDelete={() => removeEvent(item)} onAddSeats={(seats) => addSeats(item, seats)} />)}
+              {loading ? <div className="empty-state">Finding the good stuff…</div> : sortedEvents.length ? <div className="event-grid">
+                {sortedEvents.map((item, index) => <EventCard key={item.id} item={item} index={index} quantity={quantities[item.id] || 1} onQuantity={(value) => setQuantities({ ...quantities, [item.id]: value })} onBook={() => book(item)} isAdmin={user.role === 'admin'} onEdit={() => startEditing(item)} onDelete={() => removeEvent(item)} onAddSeats={(seats) => addSeats(item, seats)} />)}
               </div> : <div className="empty-state"><span className="empty-spark">✳</span><h3>Nothing on the calendar just yet.</h3><p>Try a different search or check back in a little while.</p></div>}
             </section>
           </> : <section className="wrap event-section booking-section">
-            <div className="section-heading"><div><span className="eyebrow">YOUR TICKET STUBS</span><h2>My tickets</h2></div><span className="event-count">{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}</span></div>
+            <div className="section-heading"><div><span className="eyebrow">YOUR TICKET STUBS</span><h2>My tickets</h2></div><span className="event-count">{visibleBookings.length} shown · {bookings.length} total</span></div>
             {error && <ErrorNotice message={error} onClose={() => setError('')} />}
-            {bookings.length ? <div className="booking-list">{bookings.map((booking) => <BookingRow key={booking.id} booking={booking} onCancel={() => cancel(booking)} />)}</div> : <div className="empty-state"><span className="empty-spark">✳</span><h3>Your next story starts here.</h3><p>You haven't booked anything yet. Go find something worth leaving home for.</p><button className="text-button" onClick={() => setPage('events')}>Explore events <span>↗</span></button></div>}
+            <div className="booking-filters" role="tablist" aria-label="Filter bookings">{[['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past'], ['cancelled', 'Cancelled']].map(([value, label]) => <button key={value} role="tab" aria-selected={bookingFilter === value} className={bookingFilter === value ? 'booking-filter active' : 'booking-filter'} onClick={() => setBookingFilter(value)}>{label}<span>{filterBookings(bookings, value).length}</span></button>)}</div>
+            {visibleBookings.length ? <div className="booking-list">{visibleBookings.map((booking) => <BookingRow key={booking.id} booking={booking} onCancel={() => cancel(booking)} />)}</div> : bookings.length ? <div className="empty-state compact"><h3>No {bookingFilter} bookings.</h3><p>Try another filter to see the rest of your tickets.</p></div> : <div className="empty-state"><span className="empty-spark">✳</span><h3>Your next story starts here.</h3><p>You haven't booked anything yet. Go find something worth leaving home for.</p><button className="text-button" onClick={() => setPage('events')}>Explore events <span>↗</span></button></div>}
           </section>}
         </>}
       </main>
@@ -221,6 +242,27 @@ function App() {
       {notice && <div className="toast" role="status">{notice}<span>✓</span></div>}
     </div>
   );
+}
+
+function AdminOverview({ summary }) {
+  if (!summary) return <section className="wrap organizer-overview loading-overview"><span className="eyebrow">ORGANIZER VIEW</span><p>Loading ticket sales…</p></section>;
+  const leadingEvents = [...summary.event_sales]
+    .sort((left, right) => right.gross_revenue - left.gross_revenue)
+    .slice(0, 3);
+  return <section className="wrap organizer-overview">
+    <div className="overview-heading"><div><span className="eyebrow">ORGANIZER VIEW</span><h2>How it’s going</h2></div><span className="overview-note">Across your events</span></div>
+    <div className="overview-metrics">
+      <Metric label="UPCOMING EVENTS" value={summary.upcoming_events} />
+      <Metric label="TICKETS SOLD" value={summary.tickets_sold} />
+      <Metric label="CONFIRMED BOOKINGS" value={summary.confirmed_bookings} />
+      <Metric label="GROSS REVENUE" value={money(summary.gross_revenue)} />
+    </div>
+    {leadingEvents.length > 0 && <div className="sales-table-wrap"><div className="sales-table-heading"><span className="eyebrow">EVENT SALES</span><span className="overview-note">Cancelled bookings aren’t counted</span></div><table className="sales-table"><thead><tr><th>Event</th><th>Bookings</th><th>Tickets</th><th>Revenue</th></tr></thead><tbody>{leadingEvents.map((event) => <tr key={event.id}><td><strong>{event.name}</strong><span>{event.event_code}</span></td><td>{event.confirmed_bookings}</td><td>{event.tickets_sold}</td><td>{money(event.gross_revenue)}</td></tr>)}</tbody></table></div>}
+  </section>;
+}
+
+function Metric({ label, value }) {
+  return <div className="overview-metric"><span className="field-label">{label}</span><strong>{value}</strong></div>;
 }
 
 function AuthPanel({ onSignedIn }) {
