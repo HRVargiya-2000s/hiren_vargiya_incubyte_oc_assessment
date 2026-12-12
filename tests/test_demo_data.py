@@ -33,6 +33,10 @@ def test_demo_event_seed_creates_future_events_without_fake_bookings(tmp_path):
             "SELECT email, role, password_hash FROM users WHERE email = ?",
             ("demo.attendee@example.com",),
         ).fetchone()
+        demo_admin = get_db().execute(
+            "SELECT email, role, password_hash FROM users WHERE email = ?",
+            ("assessment.admin@example.com",),
+        ).fetchone()
 
     assert len(events) == 4
     assert all(row[0].startswith("DEMO-") for row in events)
@@ -43,3 +47,6 @@ def test_demo_event_seed_creates_future_events_without_fake_bookings(tmp_path):
     assert demo_user is not None
     assert demo_user[1] == "user"
     assert check_password_hash(demo_user[2], "EventlyDemo123!")
+    assert demo_admin is not None
+    assert demo_admin[1] == "admin"
+    assert check_password_hash(demo_admin[2], "EventlyAdminDemo123!")
